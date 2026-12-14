@@ -144,7 +144,7 @@ async function request<T>(
   } catch (err) {
     if (monitored && scopeVersion === walletScopeVersion) publishApiStatus({ path, status: 'unavailable', updatedAt: null, error: 'Dashboard data is unavailable. Retrying the connection.' });
     if (err instanceof DOMException && err.name === 'AbortError') {
-      throw new Error(`API ${init?.method ?? 'GET'} ${path} timed out after ${API_TIMEOUT_MS}ms`);
+      throw new Error(`API ${init?.method ?? 'GET'} ${path} timed out after ${API_TIMEOUT_MS}ms`, { cause: err });
     }
     throw err;
   } finally {
