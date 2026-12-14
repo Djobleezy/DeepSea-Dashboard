@@ -1,0 +1,49 @@
+name: Temporary lockfile resolution (remediation only)
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  resolve-lockfile:
+    if: github.event.pull_request.head.ref == 'codex/dependency-security-2026-12-14' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Resolve dependency tree using npm
+        working-directory: frontend
+        env:
+          npm_config_force: 'false'
+          npm_config_legacy_peer_deps: 'false'
+        run: |
+          npm install --package-lock-only --ignore-scripts --strict-peer-deps --include=dev
+          npm update cross-spawn minimatch --package-lock-only --ignore-scripts --strict-peer-deps --include=dev
+      - name: Emit exact generated lockfile (public package metadata only)
+        working-directory: frontend
+        run: |
+          node -e "const fs=require('node:fs'); const b=fs.readFileSync('package-lock.json').toString('base64'); console.log('DEEPSEA_LOCK_SIZE:'+b.length); for(let i=0;i<b.length;i+=3072) console.log('DEEPSEA_LOCK:'+b.slice(i,i+3072)); console.log('DEEPSEA_LOCK_END');"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: generated-frontend-lockfile
+          path: frontend/package-lock.json
+          retention-days: 7
+      - name: Validate resolved dependency tree
+        working-directory: frontend
+        env:
+          npm_config_force: 'false'
+          npm_config_legacy_peer_deps: 'false'
+        run: |
+          npm ci --strict-peer-deps --include=dev
+          npm ls --all
+          npm run lint
+          npx --no-install tsc --noEmit
+          npm test
+          npm run build
+          npm audit --audit-level=high --include=dev
+          npm audit --audit-level=low --include=dev
