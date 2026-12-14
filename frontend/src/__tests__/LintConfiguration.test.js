@@ -1,5 +1,7 @@
 // @vitest-environment node
 import { fileURLToPath } from 'node:url';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { ESLint } from 'eslint';
 import { describe, expect, it } from 'vitest';
 
@@ -27,18 +29,29 @@ describe('flat ESLint configuration', () => {
   );
 
   it('reports a conditional Hook and an unused variable, rather than silently skipping them', async () => {
-    // Use an existing included TSX path so project-aware parsing remains enabled.
-    const [result] = await eslint.lintText(`
-      import { useState } from 'react';
-      export function BadComponent({ enabled }: { enabled: boolean }) {
-        const unused = 1;
-        if (enabled) useState(0);
-        return null;
-      }
-    `, { filePath: 'src/App.tsx' });
-    expect(result.fatalErrorCount).toBe(0);
-    expect(result.messages.map(message => message.ruleId)).toEqual(expect.arrayContaining([
-      'react-hooks/rules-of-hooks', '@typescript-eslint/no-unused-vars',
-    ]));
+    // The project-aware TS parser must read a real, included source file.
+    // Never overwrite App.tsx or weaken parser options just for this test.
+    const dir = mkdtempSync(join(cwd, 'src', 'lint-fixture-'));
+    const fixture = join(dir, 'BadComponent.tsx');
+    try {
+      writeFileSync(fixture, `
+        import { useState } from 'react';
+        export function BadComponent({ enabled }: { enabled: boolean }) {
+          const unused = 1;
+          if (enabled) useState(0);
+          return null;
+        }
+      `);
+      expect(await eslint.isPathIgnored(fixture)).toBe(false);
+      const results = await eslint.lintFiles([fixture]);
+      expect(results).toHaveLength(1);
+      const [result] = results;
+      expect(result.fatalErrorCount).toBe(0);
+      expect(result.messages.map(message => message.ruleId)).toEqual(expect.arrayContaining([
+        'react-hooks/rules-of-hooks', '@typescript-eslint/no-unused-vars',
+      ]));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

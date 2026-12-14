@@ -84,7 +84,7 @@ describe('dependency security baseline', () => {
   it('passes literal arguments to a native executable without splitting or shell expansion', () => {
     const args = ['hello world', 'a "quoted" value', 'literal & punctuation', 'trailing\\', ''];
     const result = spawn.sync(process.execPath, ['-e', 'console.log(JSON.stringify(process.argv.slice(1)))', '--', ...args], { encoding: 'utf8' });
-    expect(result.error).toBeUndefined();
+    expect(result.error ?? null).toBeNull();
     expect(result.status).toBe(0);
     expect(JSON.parse(result.stdout.trim())).toEqual(args);
   });
@@ -100,7 +100,7 @@ describe('dependency security baseline', () => {
       const result = spawn.sync(batch, args, {
         encoding: 'utf8', env: { ...process.env, DEEPSEA_TEST_VAR: 'expanded' },
       });
-      expect(result.error).toBeUndefined();
+      expect(result.error ?? null).toBeNull();
       expect(result.status).toBe(0);
       expect(JSON.parse(result.stdout.trim())).toEqual(args);
     } finally {
