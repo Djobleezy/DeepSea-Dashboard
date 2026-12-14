@@ -58,6 +58,25 @@ jobs:
         working-directory: frontend
         run: npm run build
 
+  # Exercise the Windows-specific cross-spawn argument handling on its native platform.
+  frontend-windows-security:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Windows argument and dependency regression tests
+        working-directory: frontend
+        run: npm test -- src/__tests__/DependencySecurity.test.js
+
   # ── Security checks ─────────────────────────────────────────────────
   security:
     runs-on: ubuntu-latest

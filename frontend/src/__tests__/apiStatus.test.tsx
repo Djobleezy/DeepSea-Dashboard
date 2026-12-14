@@ -52,6 +52,16 @@ describe('snapshot connection state', () => {
     expect(getApiStatus()).toBeNull();
   });
 
+  it('preserves the original abort as the cause of an API timeout', async () => {
+    const abort = new DOMException('The request was aborted', 'AbortError');
+    vi.mocked(fetch).mockRejectedValueOnce(abort);
+    await expect(fetchMetrics()).rejects.toMatchObject({
+      message: expect.stringMatching(/API GET \/metrics timed out after \d+ms/),
+      cause: abort,
+    });
+    expect(getApiStatus()).toMatchObject({ path: '/metrics', status: 'unavailable' });
+  });
+
   it('shows a backend outage even when the browser remains online', () => {
     render(<OfflineIndicator />);
     act(() => publishApiStatus({ path: '/metrics', status: 'unavailable', updatedAt: null, error: 'unavailable' }));
